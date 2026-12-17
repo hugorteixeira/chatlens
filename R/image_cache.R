@@ -237,10 +237,20 @@
     "description_id", "image_id", "status", "created_at", "processed_at",
     "updated_at", "service", "model", "prompt_hash", "configuration_id",
     "text_file", "metadata_file", "elapsed_seconds", "error_message",
+    "diagnostic_code", "diagnostic_reference",
     "checkpoint_file", "recovered_from", "legacy_file", "legacy_md5",
     "source_zip_id"
   )
   metadata[intersect(fields, names(metadata))]
+}
+
+.clh_image_diagnostic <- function(metadata, checkpoint) {
+  diagnostic <- checkpoint$diagnostic
+  if (is.list(diagnostic)) {
+    metadata$diagnostic_code <- diagnostic$code
+    metadata$diagnostic_reference <- diagnostic$reference
+  }
+  metadata
 }
 
 .clh_image_checkpoint_load <- function(metadata, image_root) {
@@ -429,6 +439,7 @@
           metadata$processed_at <- .clh_or(checkpoint$completed_at, .clh_image_now())
         } else {
           metadata$status <- "error"
+          metadata <- .clh_image_diagnostic(metadata, checkpoint)
           metadata$error_message <- .clh_error_response_message(
             raw,
             checkpoint_text,

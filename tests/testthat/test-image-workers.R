@@ -235,7 +235,7 @@ test_that("unsupported image runtime arguments fail before cache staging", {
       verbose = FALSE,
       reasoning = "high"
     ),
-    "OpenAI reasoning path ignores image attachments"
+    "confirm both vision and reasoning"
   )
   expect_error(
     cl_chat_describe_images(
@@ -294,6 +294,35 @@ test_that("unsupported image runtime arguments fail before cache staging", {
     "Unsupported image-description service"
   )
   expect_equal(calls, 0L)
+})
+
+test_that("OpenAI image options use model tags before staging cache entries", {
+  skip_if_not_installed("genflow", "0.0.53")
+  cache <- tempfile("openai-images-")
+  dir.create(cache)
+  on.exit(unlink(cache, recursive = TRUE), add = TRUE)
+  path <- file.path(cache, "test.png")
+  writeBin(as.raw(1), path)
+  chat <- .clh_test_image_chat(path)
+  run <- function(model, ...) cl_chat_describe_images(
+    chat, service = "openai", model = model, cache_dir = cache,
+    workers = 1, verbose = FALSE, save_chat = FALSE, ...
+  )
+  testthat::local_mocked_bindings(
+    .clh_run_image_batch = function(agent, image_paths, ...) {
+      expect_identical(agent$model, "gpt-6.2-sol")
+      expect_identical(agent$reasoning, "low")
+      expect_null(agent$type)
+      .clh_test_batch_results(image_paths)
+    },
+    .package = "chatlens"
+  )
+  expect_error(run("gpt-4o-mini-tts"), "does not support image descriptions")
+  expect_error(run("gpt-6.2-sol", temp = 0.4), "omit temperature")
+  expect_error(run("gpt-6.2-sol", reasoning = "none"), "reasoning")
+  expect_error(run("gpt-4.1", reasoning = "high"), "confirm both")
+  expect_false(dir.exists(file.path(cache, "whatsapp")))
+  expect_identical(run("gpt-6.2-sol", reasoning = "low")$image_description, "description test.png")
 })
 
 test_that("image provider aliases use genflow canonical identifiers", {
@@ -541,7 +570,14 @@ test_that("real genflow batch preserves an internal provider error", {
   record <- chatlens:::.clh_image_record_load(image_root, image_id)
   attempt <- record$descriptions[[1]]
   expect_equal(attempt$status, "error")
-  expect_match(attempt$error_message, "provider exploded in real batch", fixed = TRUE)
+  if ("gen_diagnostic" %in% getNamespaceExports("genflow")) {
+    expect_equal(attempt$diagnostic_code, "internal_error")
+    expect_match(attempt$diagnostic_reference, "^[[:xdigit:]-]+$")
+    expect_match(attempt$error_message, genflow::gen_diagnostic("internal_error")$message, fixed = TRUE)
+    expect_false(grepl("provider exploded", attempt$error_message, fixed = TRUE))
+  } else {
+    expect_match(attempt$error_message, "provider exploded in real batch", fixed = TRUE)
+  }
 })
 
 test_that("a fully rate-limited window stops the remaining queue", {
@@ -960,4 +996,38 @@ test_that("completed batches survive a later batch failure and resume", {
     simplifyVector = FALSE
   )
   expect_true(all(vapply(manifest$images, function(x) identical(x$status, "processed"), logical(1))))
+})
+
+test_that("image staging checks the shared record across local and remote services", {
+  skip_if_not_installed("genflow", "0.0.54")
+  root <- tempfile("image-catalog-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  previous <- options(genflow.models_dir = root)
+  on.exit(options(previous), add = TRUE)
+  write.csv(data.frame(service = "llamacpp", model = c("yes", "no", "maybe"),
+    type = "Chat", features = c("vision", "text.only", "")), file.path(root, "llamacpp.csv"),
+    row.names = FALSE)
+  validate <- function(service, model) chatlens:::.clh_validate_image_extra(list(), service, model)
+  expect_error(validate("gemini", "gemini-transcribe-1"), "does not support image descriptions")
+  expect_error(validate("llama-cpp", "no"), "does not support image descriptions")
+  expect_silent(validate("llamacpp", "maybe"))
+  expect_silent(validate("llamacpp", "yes"))
+  expect_silent(validate("gemini", "gemini-3.5-flash"))
+  agent <- chatlens:::.clh_image_agent("describe", "llamacpp", "yes", list(), "cfg_example")
+  expect_null(agent$type)
+})
+
+test_that("provider vision without an image-to-text adapter cannot stage an image", {
+  skip_if_not_installed("genflow", "0.0.55")
+  root <- tempfile("catalog-only-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  previous <- options(genflow.models_dir = root)
+  on.exit(options(previous), add = TRUE)
+  write.csv(data.frame(service = "hf", model = "external", type = "Chat",
+    description = "task=visual-question-answering; providers=other"),
+    file.path(root, "hf.csv"), row.names = FALSE)
+  expect_error(chatlens:::.clh_validate_image_extra(list(), "hf", "external"),
+    "does not support image descriptions")
 })

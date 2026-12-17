@@ -10,3 +10,7 @@
 ^\.?\.Rcheck$
 ^chatlens_checkpkg\.Rcheck$
 ^.*\.[Zz][Ii][Pp]$
+^docs$
+^saas$
+^run-app\.sh$
+^\.ruff_cache$

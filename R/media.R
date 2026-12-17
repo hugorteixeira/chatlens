@@ -10,8 +10,11 @@
   if (is.na(ffmpeg)) stop("ffmpeg not found on PATH.")
   input_path <- normalizePath(input_path, winslash = "/", mustWork = TRUE)
   output_path <- normalizePath(output_path, winslash = "/", mustWork = FALSE)
-  cmd <- sprintf('"%s" -y -i "%s" "%s"', ffmpeg, input_path, output_path)
-  res <- system(cmd, ignore.stdout = quiet, ignore.stderr = quiet)
+  res <- system2(ffmpeg,
+    args = c("-nostdin", "-y", "-i", shQuote(input_path), shQuote(output_path)),
+    stdout = if (quiet) FALSE else "", stderr = if (quiet) FALSE else "",
+    timeout = 300
+  )
   if (res != 0) stop("ffmpeg conversion failed for: ", basename(input_path))
   output_path
 }
@@ -238,7 +241,7 @@
   )
 }
 
-.clh_validate_image_extra <- function(extra, service = NULL) {
+.clh_validate_image_extra <- function(extra, service = NULL, model = NULL) {
   provider <- .clh_image_provider(service)
   service_id <- as.character(provider$id)[1]
   is_custom <- identical(.clh_or(provider$kind, ""), "openai_compat")
@@ -247,6 +250,16 @@
       "Custom provider ", sQuote(provider$id),
       " is configured with supports_vision = FALSE and cannot describe images."
     )
+  }
+  openai <- identical(service_id, "openai")
+  caps <- if (!is.null(model) && "gen_capabilities" %in% getNamespaceExports("genflow")) {
+    genflow::gen_capabilities(service_id, model, reasoning = extra[["reasoning"]])
+  }
+  record <- caps$model_record
+  if (length(record$tags) && !"vision" %in% record$pending &&
+      (!"vision" %in% record$tags ||
+       (!is.null(record$operations) && !isTRUE(caps$adapter_features[["vision"]])))) {
+    stop(service_id, " model ", sQuote(model), " does not support image descriptions.")
   }
   if (!length(extra)) return(invisible(extra))
   extra_names <- names(extra)
@@ -290,19 +303,20 @@
       !is.finite(extra$temp))) {
     invalid("temp", "use one finite numeric value")
   }
+  if (!is.null(extra$temp) && identical(caps$sampling_temperature, FALSE)) {
+    invalid("temp", "this model and reasoning setting omit temperature")
+  }
   if (!is.null(extra$reasoning)) {
+    efforts <- if (openai && length(record$effort)) record$effort else
+      c("minimal", "low", "medium", "high", "xhigh")
     valid_reasoning <- is.character(extra$reasoning) && length(extra$reasoning) == 1L &&
       !is.na(extra$reasoning) &&
-      tolower(trimws(extra$reasoning)) %in% c("minimal", "low", "medium", "high", "xhigh")
+      tolower(trimws(extra$reasoning)) %in% efforts
     if (!valid_reasoning) {
-      invalid("reasoning", "choose minimal, low, medium, high, or xhigh")
+      invalid("reasoning", paste("choose one of", paste(efforts, collapse = ", ")))
     }
-    service_id <- tolower(trimws(as.character(.clh_or(service, ""))[1]))
-    if (identical(service_id, "openai")) {
-      stop(
-        "`reasoning` cannot be used with `service = \"openai\"` for image description: ",
-        "the current genflow OpenAI reasoning path ignores image attachments."
-      )
+    if (openai && !all(c("vision", "reasoning") %in% record$tags)) {
+      invalid("reasoning", "Genflow must confirm both vision and reasoning for this OpenAI model")
     }
   }
   is_json_list <- function(x) {
@@ -334,11 +348,14 @@
     invalid("null_repeat", "use TRUE or FALSE")
   }
 
+  # Model tags describe functionality. The adapter controls the parameters
+  # that can actually be forwarded by gen_txt().
+  features <- .clh_or(caps$adapter_features, provider$capabilities$adapter_features)
   supports_reasoning <- if (is_custom) {
     isTRUE(provider$supports_reasoning) && !is.null(provider$reasoning_field) &&
       nzchar(as.character(provider$reasoning_field)[1])
   } else {
-    service_id %in% c("openrouter", "hf")
+    isTRUE(features[["reasoning"]])
   }
   if (!is.null(extra$reasoning) && !supports_reasoning) {
     invalid(
@@ -350,7 +367,7 @@
     isTRUE(provider$supports_plugins) && !is.null(provider$plugins_field) &&
       nzchar(as.character(provider$plugins_field)[1])
   } else {
-    identical(service_id, "openrouter")
+    isTRUE(features[["plugins"]])
   }
   if (!is.null(extra$plugins) && !supports_plugins) {
     invalid(
@@ -361,12 +378,7 @@
   tools_active <- !is.null(extra$tools) &&
     (!is.logical(extra$tools) || isTRUE(extra$tools))
   if (tools_active) {
-    tools_services <- c(
-      "openai", "openrouter", "anthropic", "nebius", "deepseek",
-      "perplexity", "fireworks", "deepinfra", "hyperbolic", "cerebras",
-      "together", "sambanova", "groq", "hf", "llamacpp"
-    )
-    supports_tools <- if (is_custom) isTRUE(provider$supports_tools) else service_id %in% tools_services
+    supports_tools <- if (is_custom) isTRUE(provider$supports_tools) else isTRUE(features[["tools"]])
     if (!supports_tools) {
       invalid(
         "tools",
@@ -483,11 +495,9 @@
 }
 
 .clh_image_agent <- function(prompt, service, model, extra, configuration_id) {
-  .clh_validate_image_extra(extra, service = service)
-  setup <- c(
-    list(service = service, model = model, type = "Vision"),
-    extra
-  )
+  .clh_validate_image_extra(extra, service = service, model = model)
+  # The text agent receives its image inputs from the batch via add_img_each.
+  setup <- c(list(service = service, model = model), extra)
   genflow::set_agent(
     name = paste0("chatlens_image_", substr(sub("^cfg_", "", configuration_id), 1L, 16L)),
     setup = setup,
@@ -685,6 +695,11 @@
 #' missing by [cl_whatsapp_import()] are recorded in the manifest and run log,
 #' but are not sent to the transcription provider. A defensive check still
 #' warns if a file marked as present disappears after import.
+#' New transcripts are stored in versioned directories keyed by audio content
+#' and transcription configuration. Changing the provider, model, or content
+#' options never reuses a transcript by filename. Earlier versions are kept.
+#' Legacy manifest entries can only be reused for unavailable original files
+#' with matching service/model and no additional content options.
 #' @export
 cl_chat_transcribe_audio <- function(chat,
                                       service = "replicate",
@@ -696,6 +711,28 @@ cl_chat_transcribe_audio <- function(chat,
                                       ...) {
   if (!inherits(chat, "chatlens_chat")) stop("chat must be a chatlens_chat object")
   if (!requireNamespace("genflow", quietly = TRUE)) stop("genflow is required for transcription")
+  extra <- list(...)
+  if (length(extra) && (is.null(names(extra)) || any(!nzchar(names(extra))) || anyDuplicated(names(extra)))) {
+    stop("Additional transcription arguments must have unique names")
+  }
+  operational <- c("directory", "label", "save_txt", "checkpoint_dir", "resume",
+    "timeout_api", "timeout_per_audio_minute", "poll_interval", "max_poll_seconds",
+    "chunk_retry_forever", "chunk_max_retries", "chunk_retry_wait_seconds",
+    "checkpoint_retention", "api_key")
+  content_options <- extra[setdiff(names(extra), operational)]
+  if (length(content_options)) content_options <- content_options[order(names(content_options))]
+  config_id <- .clh_object_md5(list(service = service, model = model, options = content_options))
+  reusable <- function(entry, path) {
+    valid <- !is.null(entry) && identical(entry$status, "processed") &&
+      identical(entry$service, service) && identical(entry$model, model) &&
+      is.character(entry$transcript) && length(entry$transcript) == 1L &&
+      !is.na(entry$transcript) && nzchar(entry$transcript)
+    if (!valid) return(FALSE)
+    available <- !is.na(path) && nzchar(path) && file.exists(path)
+    if (is.null(entry$config_id)) return(!available && length(content_options) == 0L)
+    identical(entry$config_id, config_id) &&
+      (!available || identical(entry$content_md5, unname(tools::md5sum(path))))
+  }
 
   chat_key <- .clh_resolve_chat_key(chat)
   zip_id <- attr(chat, "zip_id")
@@ -748,15 +785,7 @@ cl_chat_transcribe_audio <- function(chat,
   }, FUN.VALUE = logical(1))
   cache_reusable <- vapply(seq_along(detected_audio_rows), function(i) {
     if (overwrite) return(FALSE)
-    existing <- manifest$items[[audio_keys[i]]]
-    !is.null(existing) &&
-      identical(existing$status, "processed") &&
-      identical(existing$service, service) &&
-      identical(existing$model, model) &&
-      !is.null(existing$transcript) &&
-      length(existing$transcript) == 1L &&
-      !is.na(existing$transcript) &&
-      nzchar(existing$transcript)
+    reusable(manifest$items[[audio_keys[i]]], att$attachment_path[detected_audio_rows[i]])
   }, FUN.VALUE = logical(1))
 
   unavailable <- !file_available & !cache_reusable
@@ -841,11 +870,7 @@ cl_chat_transcribe_audio <- function(chat,
     progress <- .clh_progress_with_eta(idx, length(audio_rows), audio_durations)
 
     existing <- manifest$items[[att_key]]
-    if (!overwrite && !is.null(existing) &&
-      identical(existing$status, "processed") &&
-      identical(existing$service, service) &&
-      identical(existing$model, model) &&
-      !is.null(existing$transcript) && nzchar(existing$transcript)) {
+    if (!overwrite && reusable(existing, att_path)) {
       transcript_map[[att_key]] <- existing$transcript
       if (verbose) message("Skipping (already processed) ", progress, ": ", att_name)
       run_items[[att_key]] <- c(existing, list(reused = TRUE))
@@ -873,33 +898,23 @@ cl_chat_transcribe_audio <- function(chat,
       next
     }
 
-    base <- tools::file_path_sans_ext(basename(att_path))
-    transcript_path <- file.path(transcript_dir, paste0(base, ".txt"))
-
-    if (!overwrite && file.exists(transcript_path)) {
-      cached_text <- paste(readLines(transcript_path, warn = FALSE), collapse = "\n")
-      if (!.clh_is_error_response(NULL, cached_text)) {
-        if (verbose) message("Using cached transcript ", progress, ": ", basename(transcript_path))
-        transcript_map[[att_key]] <- cached_text
-        entry <- list(
-          attachment_key = att_key,
-          attachment = att_name,
-          status = "processed",
-          service = service,
-          model = model,
-          processed_at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
-          transcript = cached_text,
-          saved_file = transcript_path,
-          sources = .clh_manifest_sources(existing$sources, zip_id)
-        )
-        manifest$items[[att_key]] <- entry
-        run_items[[att_key]] <- entry
+    content_md5 <- unname(tools::md5sum(att_path))
+    base <- paste0("audio_", content_md5)
+    version_dir <- .clh_ensure_dir(file.path(transcript_dir, base, config_id))
+    latest_path <- file.path(version_dir, "latest.json")
+    if (!overwrite && file.exists(latest_path)) {
+      cached <- tryCatch(jsonlite::read_json(latest_path, simplifyVector = FALSE), error = function(e) NULL)
+      if (reusable(cached, att_path)) {
+        cached$attachment_key <- att_key
+        cached$attachment <- att_name
+        transcript_map[[att_key]] <- cached$transcript
+        manifest$items[[att_key]] <- cached
+        run_items[[att_key]] <- c(cached, list(reused = TRUE))
         manifest <- .clh_manifest_checkpoint(manifest, manifest_path)
         next
-      } else if (verbose) {
-        message("Cached transcript looks like an error; reprocessing ", progress, ": ", basename(transcript_path))
       }
     }
+    transcript_path <- tempfile("attempt_", tmpdir = version_dir, fileext = ".txt")
 
     ext <- tolower(tools::file_ext(att_path))
     audio_path <- att_path
@@ -917,7 +932,6 @@ cl_chat_transcribe_audio <- function(chat,
     args <- list(audio_path)
     if (!is.null(service)) args$service <- service
     if (!is.null(model)) args$model <- model
-    extra <- list(...)
     if (length(extra)) args <- c(args, extra)
 
     started_at <- Sys.time()
@@ -937,11 +951,13 @@ cl_chat_transcribe_audio <- function(chat,
 
     if (!.clh_is_error_response(raw, transcript)) {
       transcript_map[[att_key]] <- transcript
-      writeLines(transcript, transcript_path)
+      .clh_atomic_write_lines(transcript, transcript_path)
       entry <- list(
         attachment_key = att_key,
         attachment = att_name,
         status = "processed",
+        content_md5 = content_md5,
+        config_id = config_id,
         service = service,
         model = model,
         processed_at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
@@ -952,6 +968,8 @@ cl_chat_transcribe_audio <- function(chat,
       )
       manifest$items[[att_key]] <- entry
       run_items[[att_key]] <- entry
+      .clh_manifest_save(entry, sub("\\.txt$", ".json", transcript_path))
+      .clh_manifest_save(entry, latest_path)
     } else {
       if (is.na(error_message) || !nzchar(error_message)) {
         error_message <- .clh_error_response_message(raw, transcript)
@@ -974,6 +992,8 @@ cl_chat_transcribe_audio <- function(chat,
         attachment_key = att_key,
         attachment = att_name,
         status = "error",
+        content_md5 = content_md5,
+        config_id = config_id,
         service = service,
         model = model,
         processed_at = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
@@ -984,6 +1004,7 @@ cl_chat_transcribe_audio <- function(chat,
       )
       manifest$items[[att_key]] <- entry
       run_items[[att_key]] <- entry
+      .clh_manifest_save(entry, sub("\\.txt$", ".json", transcript_path))
     }
 
     manifest <- .clh_manifest_checkpoint(manifest, manifest_path)
@@ -1076,7 +1097,13 @@ cl_chat_transcribe_audio <- function(chat,
 #' @param chat A `chatlens_chat` object
 #' @param prompt Prompt used to describe each image
 #' @param service Provider name for image description
-#' @param model Model id for image description
+#' @param model Model ID for image description. Genflow 0.0.54 or later supplies
+#'   model tags across services. Known incompatible models are rejected before
+#'   image staging. Genflow 0.0.55 also checks for a text adapter that accepts
+#'   image input when the catalog reports vision. On OpenAI an explicit
+#'   `reasoning` setting requires both
+#'   `vision` and `reasoning` tags. Omit `temp` for models
+#'   without configurable temperature.
 #' @param cache_dir Optional cache directory. When `NULL`, uses the chat's
 #'   stored cache location or `~/.chatlens`.
 #' @param overwrite Create a new description for every image even when a valid
@@ -1121,7 +1148,9 @@ cl_chat_transcribe_audio <- function(chat,
 #' Each image has its own `image.json` metadata file and a `descriptions/`
 #' directory containing one `.json` provenance file per attempt plus a `.txt`
 #' result for each successful attempt. A global `image_manifest.json` indexes
-#' those records. All artifacts are written atomically and checkpointed after
+#' those records. Failed attempts retain the Genflow diagnostic code and
+#' reference when the worker provides them.
+#' All artifacts are written atomically and checkpointed after
 #' each attempt. The first concurrent group contains at most one task per
 #' worker, providing an early circuit breaker for uniform provider or
 #' configuration failures. When enough tasks remain, later images are processed
@@ -1171,7 +1200,7 @@ cl_chat_describe_images <- function(chat,
   }
   prompt <- .clh_normalize_prompt(prompt, .clh_default_image_prompt())
   extra <- list(...)
-  .clh_validate_image_extra(extra, service = service)
+  .clh_validate_image_extra(extra, service = service, model = model)
 
   chat_key <- .clh_resolve_chat_key(chat)
   zip_id <- attr(chat, "zip_id")
@@ -1753,6 +1782,7 @@ cl_chat_describe_images <- function(chat,
           }
           metadata$status <- "error"
           metadata$error_message <- error_message
+          metadata <- .clh_image_diagnostic(metadata, checkpoint)
           batch_failures[[image_id]] <- TRUE
           batch_error_messages[[image_id]] <- error_message
           batch_failure_signatures[[image_id]] <- .clh_image_failure_signature(

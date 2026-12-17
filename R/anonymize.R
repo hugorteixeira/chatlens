@@ -43,10 +43,13 @@
     name <- participants[i]
     idx <- (sum(utf8ToInt(name)) %% length(pool)) + 1
     alias <- pool[idx]
-    # Ensure uniqueness
+    cycle <- 0L
+    # Preserve the original pool, then extend it for arbitrarily large groups.
     while (alias %in% used) {
       idx <- (idx %% length(pool)) + 1
-      alias <- pool[idx]
+      cycle <- cycle + 1L
+      suffix <- cycle %/% length(pool)
+      alias <- if (suffix == 0L) pool[idx] else paste(pool[idx], suffix + 1L)
     }
     aliases[i] <- alias
     used <- c(used, alias)

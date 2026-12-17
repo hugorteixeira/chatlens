@@ -43,4 +43,9 @@ import, plus reusable cached transcripts. Audio references already marked as
 missing by \code{\link[=cl_whatsapp_import]{cl_whatsapp_import()}} are recorded in the manifest and run log,
 but are not sent to the transcription provider. A defensive check still
 warns if a file marked as present disappears after import.
+New transcripts are stored in versioned directories keyed by audio content
+and transcription configuration. Changing the provider, model, or content
+options never reuses a transcript by filename. Earlier versions are kept.
+Legacy manifest entries can only be reused for unavailable original files
+with matching service/model and no additional content options.
 }

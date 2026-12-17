@@ -123,6 +123,17 @@ cached transcripts). Missing media references remain recorded in the audio
 manifest and run log, but are not sent to the transcription provider or
 included in the progress denominator.
 
+With Genflow 0.0.52 or later, use `service = "gemini", model = "gemini-transcribe-1"`
+or `service = "openrouter", model = "google/gemini-3.5-transcribe"` in
+`cl_chat_transcribe_audio()`. Pass `chunk_segment_seconds = 840` for longer
+Gemini recordings when requesting speaker labels.
+
+Audio transcripts are versioned by file content and transcription configuration.
+Recordings with identical filenames do not share transcripts, and changing the
+model or content options creates a new version while preserving earlier output.
+Legacy filename-only text caches are not reused without verified provenance.
+Automatic aliases also support groups larger than the original 40-name pool.
+
 Media metadata is checkpointed as individual items finish, so interrupting a
 long audio or image run does not discard completed progress. Image descriptions
 run through one temporary `genflow_agent` in bounded queue windows. With
@@ -140,7 +151,8 @@ to the service and account being used. If a whole window is rate-limited, the
 queue stops with the errors cached instead of rapidly failing every remaining
 image. Only the main R process updates `image.json` and `image_manifest.json`;
 workers write isolated result checkpoints that are reconciled automatically
-after an interruption.
+after an interruption. When Genflow reports a structured failure, the attempt
+keeps its safe message, diagnostic code and reference for tracing the error.
 
 Additional image runtime options are intentionally limited to the arguments
 Chatlens can prove `genflow::gen_txt()` applies: `add`, `temp`, `reasoning`,
@@ -152,6 +164,19 @@ service is known to ignore them (for example, `plugins` outside OpenRouter or
 honored; reasoning and plugins also require their configured payload field.
 When using tools, either pass definitions directly through `tools` or use
 `tools = TRUE` together with `my_tools`.
+
+With Genflow 0.0.54 or later, Chatlens checks the model record for each
+service before staging an image attempt. Image descriptions use the `vision`
+tag on a text model. An image generation or editing tag alone is insufficient.
+From Genflow 0.0.55 onward, provider-declared capabilities and executable
+operations are listed separately. A model advertised with vision needs a
+matching text route with image input to describe attachments.
+Genflow 0.0.53 provides this check for OpenAI. An OpenAI model with both
+`vision` and `reasoning` tags
+can describe images with a reasoning setting. For example, use
+`service = "openai", model = "gpt-6.2-sol", reasoning = "low"`. Omit `temp`
+when the model does not accept temperature. Unverified model IDs remain
+available for ordinary image requests.
 
 Image descriptions use three cache policies. The default,
 `cache_mode = "missing"`, reuses each

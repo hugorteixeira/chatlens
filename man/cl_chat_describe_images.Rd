@@ -25,7 +25,13 @@ cl_chat_describe_images(
 
 \item{service}{Provider name for image description}
 
-\item{model}{Model id for image description}
+\item{model}{Model ID for image description. Genflow 0.0.54 or later supplies
+model tags across services. Known incompatible models are rejected before
+image staging. Genflow 0.0.55 also checks for a text adapter that accepts
+image input when the catalog reports vision. On OpenAI an explicit
+\code{reasoning} setting requires both
+\code{vision} and \code{reasoning} tags. Omit \code{temp} for models
+without configurable temperature.}
 
 \item{cache_dir}{Optional cache directory. When \code{NULL}, uses the chat's
 stored cache location or \verb{~/.chatlens}.}
@@ -81,7 +87,9 @@ forked workers crash before returning a result or writing a checkpoint.
 Each image has its own \code{image.json} metadata file and a \verb{descriptions/}
 directory containing one \code{.json} provenance file per attempt plus a \code{.txt}
 result for each successful attempt. A global \code{image_manifest.json} indexes
-those records. All artifacts are written atomically and checkpointed after
+those records. Failed attempts retain the Genflow diagnostic code and
+reference when the worker provides them.
+All artifacts are written atomically and checkpointed after
 each attempt. The first concurrent group contains at most one task per
 worker, providing an early circuit breaker for uniform provider or
 configuration failures. When enough tasks remain, later images are processed

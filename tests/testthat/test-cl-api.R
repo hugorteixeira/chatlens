@@ -1,6 +1,5 @@
 test_that("cl wrappers map to core functions", {
-  expect_true(dir.exists(chatlens:::.clh_cache_dir()))
-  expect_equal(chatlens:::.clh_cache_dir(NULL), chatlens:::.clh_cache_dir())
+  expect_null(formals(cl_whatsapp_import)$cache_dir)
   custom_cache <- tempfile("chatlens_cache_")
   on.exit(unlink(custom_cache, recursive = TRUE), add = TRUE)
   expect_equal(chatlens:::.clh_cache_dir(custom_cache), path.expand(custom_cache))
