@@ -1,0 +1,17 @@
+[Unit]
+Description=Chatlens HTTP API and compiled frontend
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Documents/Libs/pessoal/chatlens/saas/api
+EnvironmentFile=%h/Documents/Libs/pessoal/chatlens/saas/.env
+ExecStart=%h/Documents/Libs/pessoal/chatlens/saas/api/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:8094 --workers 2 --timeout 120 --access-logfile -
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

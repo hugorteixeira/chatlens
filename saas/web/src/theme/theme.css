@@ -1,0 +1,343 @@
+@import "./scrollbars.css";
+
+/* --------------------------------------------------------------------------
+ * Chatlens Design System Tokens
+ * Two orthogonal axes:
+ *   1. Color mode:   [data-mode="light" | "dark"]
+ *   2. Accent theme: [data-theme="forest" | "emerald" | "ocean" | "indigo" |
+ *                                "violet" | "rose" | "amber" | "slate"]
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --font-sans:
+    Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Type scale */
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 24px;
+
+  /* Geometry */
+  --radius-sm: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-dialog: 14px;
+  --radius-pill: 999px;
+  --control-height: 38px;
+  --header-height: 58px;
+  --content-max: 1260px;
+
+  /* Scrollbar geometry */
+  --scrollbar-length: 32px;
+
+  /* Always-white ink on solid accent fills */
+  --on-accent: #ffffff;
+
+  font: var(--text-base) var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* =========================== Light Mode Surfaces ========================== */
+:root,
+[data-mode="light"] {
+  color-scheme: light;
+
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --canvas: color-mix(in srgb, var(--accent) 2.5%, #f6f8fa);
+  --surface-subtle: color-mix(in srgb, var(--accent) 3.5%, #f3f5f8);
+  --surface-hover: color-mix(in srgb, var(--accent) 6%, #eef2f5);
+  --header-bg: color-mix(in srgb, var(--surface) 88%, transparent);
+
+  --ink: #11181c;
+  --ink-secondary: #37434b;
+  --muted: #5a6670;
+
+  --border: #e3e8ed;
+  --border-subtle: #edf1f4;
+  --control-border: #d0d8e0;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.035);
+  --menu-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.08), 0 16px 36px rgba(15, 23, 42, 0.12);
+  --modal-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
+  --scrim: rgba(15, 23, 42, 0.45);
+
+  /* Semantic status tones (WCAG AA+) */
+  --tone-success-bg: #e7f6ee;
+  --tone-success-border: #bde4ce;
+  --tone-success-fg: #146941;
+  --tone-success-dot: #1f9d63;
+
+  --tone-info-bg: #e8f2fc;
+  --tone-info-border: #bdd8f5;
+  --tone-info-fg: #1b5692;
+  --tone-info-dot: #2f7fd1;
+
+  --tone-warn-bg: #fef4e3;
+  --tone-warn-border: #f2d7a7;
+  --tone-warn-fg: #87520e;
+  --tone-warn-dot: #d4891e;
+
+  --tone-danger-bg: #fdeceb;
+  --tone-danger-border: #f3c6c2;
+  --tone-danger-fg: #a32a23;
+  --tone-danger-solid: #c23931;
+  --tone-danger-hover: #a32a23;
+  --danger: var(--tone-danger-solid);
+
+  --tone-purple-bg: #f2ecfa;
+  --tone-purple-border: #d8c6f0;
+  --tone-purple-fg: #5c3b91;
+  --tone-purple-dot: #7c56bd;
+
+  --tone-warm-bg: #faf0e5;
+  --tone-warm-border: #ebd2b7;
+  --tone-warm-fg: #7d4e1e;
+
+  --tone-neutral-bg: #eef1f5;
+  --tone-neutral-fg: #4b5661;
+}
+
+/* =========================== Dark Mode Surfaces =========================== */
+[data-mode="dark"] {
+  color-scheme: dark;
+
+  --surface: #141920;
+  --surface-elevated: #1b222c;
+  --canvas: color-mix(in srgb, var(--accent) 4%, #0d1116);
+  --surface-subtle: #19202a;
+  --surface-hover: #212a36;
+  --header-bg: color-mix(in srgb, var(--surface) 86%, transparent);
+
+  --ink: #eef3f7;
+  --ink-secondary: #c5cfd9;
+  --muted: #8e9ba8;
+
+  --border: #252f3c;
+  --border-subtle: #1e2732;
+  --control-border: #334052;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.22);
+  --menu-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --modal-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+  --scrim: rgba(0, 0, 0, 0.68);
+
+  /* Semantic status tones for dark surfaces (WCAG AA+) */
+  --tone-success-bg: rgba(46, 184, 114, 0.14);
+  --tone-success-border: rgba(46, 184, 114, 0.32);
+  --tone-success-fg: #6ee2a8;
+  --tone-success-dot: #3dd68c;
+
+  --tone-info-bg: rgba(74, 158, 255, 0.14);
+  --tone-info-border: rgba(74, 158, 255, 0.32);
+  --tone-info-fg: #82c2ff;
+  --tone-info-dot: #5aa7ff;
+
+  --tone-warn-bg: rgba(245, 176, 65, 0.15);
+  --tone-warn-border: rgba(245, 176, 65, 0.34);
+  --tone-warn-fg: #f7ca70;
+  --tone-warn-dot: #f0b443;
+
+  --tone-danger-bg: rgba(239, 96, 86, 0.15);
+  --tone-danger-border: rgba(239, 96, 86, 0.36);
+  --tone-danger-fg: #ff9a92;
+  --tone-danger-solid: #c93d35;
+  --tone-danger-hover: #df4c43;
+  --danger: var(--tone-danger-solid);
+
+  --tone-purple-bg: rgba(167, 130, 245, 0.15);
+  --tone-purple-border: rgba(167, 130, 245, 0.32);
+  --tone-purple-fg: #c6abff;
+  --tone-purple-dot: #a884f5;
+
+  --tone-warm-bg: rgba(235, 165, 95, 0.14);
+  --tone-warm-border: rgba(235, 165, 95, 0.3);
+  --tone-warm-fg: #f0be86;
+
+  --tone-neutral-bg: #222b36;
+  --tone-neutral-fg: #b4c0cc;
+}
+
+/* ============================ Accent Palettes ============================= */
+/* Light mode defaults (also apply inside nested swatch previews) */
+:root,
+[data-theme="forest"] {
+  --accent: #156a5e;
+  --accent-hover: #0f544a;
+  --accent-strong: #0e5248;
+  --accent-deep: #134a42;
+}
+[data-theme="emerald"] {
+  --accent: #157a3c;
+  --accent-hover: #10612f;
+  --accent-strong: #105e2d;
+  --accent-deep: #124d29;
+}
+[data-theme="ocean"] {
+  --accent: #0369a1;
+  --accent-hover: #075482;
+  --accent-strong: #075380;
+  --accent-deep: #0c4466;
+}
+[data-theme="indigo"] {
+  --accent: #4338ca;
+  --accent-hover: #352ba6;
+  --accent-strong: #352ba6;
+  --accent-deep: #2a2280;
+}
+[data-theme="violet"] {
+  --accent: #7c2d9e;
+  --accent-hover: #632280;
+  --accent-strong: #62227e;
+  --accent-deep: #4c1b63;
+}
+[data-theme="rose"] {
+  --accent: #be185d;
+  --accent-hover: #99124a;
+  --accent-strong: #961248;
+  --accent-deep: #731039;
+}
+[data-theme="amber"] {
+  --accent: #b45309;
+  --accent-hover: #92400e;
+  --accent-strong: #8f3f0d;
+  --accent-deep: #70320b;
+}
+[data-theme="slate"] {
+  --accent: #334155;
+  --accent-hover: #243040;
+  --accent-strong: #243040;
+  --accent-deep: #1b2533;
+}
+
+/* Dark mode accents: solid fill keeps >=4.8:1 with white; --accent-strong is luminous */
+[data-mode="dark"],
+[data-mode="dark"][data-theme="forest"],
+[data-mode="dark"] [data-theme="forest"] {
+  --accent: #187a6c;
+  --accent-hover: #1f9181;
+  --accent-strong: #5ad4be;
+  --accent-deep: #123e38;
+}
+[data-mode="dark"][data-theme="emerald"],
+[data-mode="dark"] [data-theme="emerald"] {
+  --accent: #198042;
+  --accent-hover: #219950;
+  --accent-strong: #62de8e;
+  --accent-deep: #114024;
+}
+[data-mode="dark"][data-theme="ocean"],
+[data-mode="dark"] [data-theme="ocean"] {
+  --accent: #0b74ad;
+  --accent-hover: #1188c7;
+  --accent-strong: #66c2ff;
+  --accent-deep: #0f3954;
+}
+[data-mode="dark"][data-theme="indigo"],
+[data-mode="dark"] [data-theme="indigo"] {
+  --accent: #4e45d4;
+  --accent-hover: #5f56e3;
+  --accent-strong: #a09cff;
+  --accent-deep: #25206b;
+}
+[data-mode="dark"][data-theme="violet"],
+[data-mode="dark"] [data-theme="violet"] {
+  --accent: #8735ad;
+  --accent-hover: #9a44c2;
+  --accent-strong: #d49bff;
+  --accent-deep: #3d1852;
+}
+[data-mode="dark"][data-theme="rose"],
+[data-mode="dark"] [data-theme="rose"] {
+  --accent: #c42365;
+  --accent-hover: #db3277;
+  --accent-strong: #ff94be;
+  --accent-deep: #571230;
+}
+[data-mode="dark"][data-theme="amber"],
+[data-mode="dark"] [data-theme="amber"] {
+  --accent: #b5560d;
+  --accent-hover: #cf6715;
+  --accent-strong: #f7b56b;
+  --accent-deep: #4f2609;
+}
+[data-mode="dark"][data-theme="slate"],
+[data-mode="dark"] [data-theme="slate"] {
+  --accent: #475569;
+  --accent-hover: #58687f;
+  --accent-strong: #c0cfde;
+  --accent-deep: #222c3a;
+}
+
+/* ==================== Derived Accent & Surface Tokens ===================== */
+:root,
+[data-theme] {
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --accent-border: color-mix(in srgb, var(--accent) 34%, var(--border));
+  --tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  --tint-strong: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  --tint-ink: var(--accent-strong);
+  --focus: color-mix(in srgb, var(--accent) 75%, var(--surface));
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  --banner: linear-gradient(
+    130deg,
+    var(--surface) 0%,
+    color-mix(in srgb, var(--accent) 7%, var(--surface)) 55%,
+    color-mix(in srgb, var(--accent) 13%, var(--surface)) 100%
+  );
+  --panel-gradient: linear-gradient(
+    135deg,
+    var(--surface) 0%,
+    var(--tint) 100%
+  );
+  --scrollbar-thumb: color-mix(in srgb, var(--accent) 62%, var(--surface));
+  --scrollbar-hover: var(--accent);
+  --scrollbar-active: var(--accent-strong);
+}
+
+[data-mode="dark"],
+[data-mode="dark"][data-theme],
+[data-mode="dark"] [data-theme] {
+  --accent-soft: color-mix(in srgb, var(--accent-strong) 13%, var(--surface));
+  --accent-border: color-mix(in srgb, var(--accent-strong) 34%, var(--border));
+  --tint: color-mix(in srgb, var(--accent-strong) 8%, var(--surface));
+  --tint-strong: color-mix(in srgb, var(--accent-strong) 16%, var(--surface));
+  --tint-ink: var(--accent-strong);
+  --focus: color-mix(in srgb, var(--accent-strong) 78%, var(--surface));
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent-strong) 22%, transparent);
+  --banner: linear-gradient(
+    130deg,
+    var(--surface) 0%,
+    color-mix(in srgb, var(--accent-strong) 7%, var(--surface)) 55%,
+    color-mix(in srgb, var(--accent-strong) 14%, var(--surface)) 100%
+  );
+  --panel-gradient: linear-gradient(
+    135deg,
+    var(--surface) 0%,
+    var(--tint) 100%
+  );
+  --scrollbar-thumb: color-mix(
+    in srgb,
+    var(--accent-strong) 58%,
+    var(--surface)
+  );
+  --scrollbar-hover: var(--accent-strong);
+  --scrollbar-active: var(--accent);
+}
+
+:root {
+  color: var(--ink);
+  background: var(--canvas);
+}

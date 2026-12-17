@@ -3,7 +3,4 @@
 .RData
 .Ruserdata
 /bigbrasa.zip
-/saas/
-/docs/saas/
-/run-app.sh
 .ruff_cache/

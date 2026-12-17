@@ -1,0 +1,19 @@
+[Unit]
+Description=Chatlens durable R worker %i
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Documents/Libs/pessoal/chatlens/saas/api
+EnvironmentFile=%h/Documents/Libs/pessoal/chatlens/saas/.env
+ExecStart=%h/Documents/Libs/pessoal/chatlens/saas/api/.venv/bin/python manage.py worker
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

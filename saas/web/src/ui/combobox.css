@@ -1,0 +1,159 @@
+.combo {
+  position: relative;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+.combo-control {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding-inline: 12px;
+  gap: 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--accent-strong);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.combo-control:hover {
+  border-color: var(--accent-border);
+}
+.combo-control:focus-within {
+  border-color: var(--focus);
+  box-shadow: var(--ring);
+}
+.combo-control:has(:disabled) {
+  background: var(--canvas);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.combo-control > input,
+.combo-control > input:focus {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--control-height) - 2px);
+  border: 0;
+  padding: 0;
+  margin: 0;
+  text-overflow: ellipsis;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  cursor: inherit;
+}
+.combo-control > input[aria-expanded="true"] {
+  cursor: text;
+}
+.combo-chevron {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.combo-control:has([aria-expanded="true"]) .combo-chevron {
+  transform: rotate(180deg);
+  color: var(--accent-strong);
+}
+.combo-tag {
+  min-width: 0;
+  max-width: 38%;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.combo-control .combo-tag {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.combo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.combo > .combo-tags {
+  margin-top: 8px;
+}
+.combo-tags > span {
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent-border) 50%, transparent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.combo-tags .combo-pending {
+  border-style: dashed;
+  background: var(--surface-subtle);
+  color: var(--muted);
+}
+.combo-options {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto;
+  z-index: 5;
+  max-height: min(280px, var(--list-space, 40dvh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--control-border);
+  background: var(--surface-elevated);
+  box-shadow: var(--menu-shadow);
+}
+.combo[data-side="top"] .combo-options {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.combo-options [role="option"] {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 9px 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  border-radius: calc(var(--radius-control) - 2px);
+  cursor: pointer;
+}
+.combo-options [role="option"] > div {
+  flex: 1;
+  min-width: 0;
+}
+.combo-options small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 11px;
+}
+.combo-options .highlighted,
+.combo-options [role="option"]:not([aria-disabled="true"]):hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.combo-options [aria-selected="true"] {
+  font-weight: 650;
+  color: var(--accent-strong);
+}
+.combo-options [aria-disabled="true"] {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .combo {
+    --control-height: 46px;
+  }
+  .combo-options [role="option"] {
+    min-height: 44px;
+  }
+  .combo-control {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+}

@@ -1,0 +1,125 @@
+.processing-options,
+.processing-models {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.processing-option {
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.processing-option > svg {
+  color: var(--muted);
+}
+.processing-option strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.processing-option small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.processing-option input[type="checkbox"],
+.processing-check {
+  grid-area: 1 / 3;
+  width: 19px;
+  height: 19px;
+}
+.processing-option input {
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.processing-check {
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1.5px solid var(--muted);
+  color: var(--on-accent);
+  background: var(--surface);
+}
+.processing-option:has(:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+.processing-option:has(:checked) > svg,
+.processing-option:has(:checked) strong {
+  color: var(--accent-strong);
+}
+.processing-option:has(:checked) .processing-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.processing-option:has(:disabled) {
+  cursor: not-allowed;
+  background: var(--canvas);
+  color: var(--muted);
+}
+.processing-option:has(:disabled) .processing-check {
+  border-color: var(--control-border);
+}
+.processing-option:hover:not(:has(:disabled)),
+.processing-option:has(:focus-visible) {
+  border-color: var(--accent);
+}
+.processing-option:has(:focus-visible) {
+  box-shadow: var(--ring);
+}
+.processing-models .field {
+  margin-bottom: 0;
+}
+.processing-models .field:only-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px) {
+  .modal-inner:has(.processing-options) .modal-head {
+    margin-bottom: 8px;
+  }
+  .modal-inner:has(.processing-options) .modal-description {
+    margin-bottom: 14px;
+  }
+  .processing-options ~ .modal-actions {
+    margin-top: 14px;
+    padding-top: 12px;
+    gap: 6px;
+  }
+  .processing-options,
+  .processing-models {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 18px;
+  }
+  .processing-options {
+    gap: 8px;
+  }
+  .processing-option {
+    gap: 11px;
+    padding: 12px;
+  }
+  .processing-option small {
+    font-size: 11px;
+  }
+}
+@media (forced-colors: active) {
+  .processing-option:has(:focus-visible) {
+    outline: 2px solid Highlight;
+  }
+  .processing-check {
+    color: CanvasText;
+  }
+}
